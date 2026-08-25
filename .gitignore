@@ -1,0 +1,7 @@
+node_modules/
+dist/
+outputs/
+*.log
+.DS_Store
+ui-screenshot.png
+Plan.md

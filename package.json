@@ -1,0 +1,51 @@
+{
+  "name": "asmr-local",
+  "version": "1.0.0",
+  "description": "ASMR Local Audio Manager - Desktop app (Electron + Vue 3 + Vite + SQLite)",
+  "main": "main.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "electron:dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
+    "electron:start": "vite build && electron .",
+    "electron:build": "vite build && electron-builder",
+    "electron:pack": "vite build && electron-builder --dir",
+    "rebuild": "electron-builder install-app-deps",
+    "postinstall": "electron-builder install-app-deps",
+    "preview": "vite preview",
+    "test:smoke": "electron smoke-test.cjs",
+    "test:ui": "electron . --ui-test"
+  },
+  "keywords": [
+    "asmr",
+    "audio",
+    "electron",
+    "vue"
+  ],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "material-symbols": "^0.46.0",
+    "music-metadata": "^10.4.2",
+    "pinia": "^2.2.2",
+    "vue": "^3.4.38",
+    "vue-router": "^4.4.3"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.1.2",
+    "concurrently": "^9.0.0",
+    "cross-env": "^7.0.3",
+    "electron": "^31.4.0",
+    "electron-builder": "^24.13.3",
+    "vite": "^5.4.2",
+    "wait-on": "^8.0.0"
+  },
+  "allowScripts": {
+    "better-sqlite3@11.10.0": true,
+    "electron@31.7.7": true,
+    "esbuild@0.21.5": true,
+    "vue-demi@0.14.10": true
+  }
+}

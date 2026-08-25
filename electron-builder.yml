@@ -1,0 +1,22 @@
+appId: com.asmr-local.app
+productName: ASMR-Local
+directories:
+  output: outputs
+  buildResources: build
+files:
+  - main.js
+  - preload.js
+  - dist/**/*
+  - src/database/**/*
+  - src/scanner/**/*
+  - src/assets/icon.png
+asarUnpack:
+  - node_modules/better-sqlite3/**/*
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+  icon: src/assets/icon.png
+portable:
+  artifactName: ASMR-Local-${version}-portable.exe
