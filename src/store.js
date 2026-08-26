@@ -6,6 +6,7 @@ export const useAppStore = defineStore('app', {
     sidebarVisible: true,
     scanning: false,
     scanResult: null,
+    scanModalVisible: false,
     playerVisible: false,
     currentTrack: null,
     currentWork: null,
@@ -19,7 +20,9 @@ export const useAppStore = defineStore('app', {
     worksCache: {},
     lastSearchQuery: '',
     lastSortOption: 'created_at',
-    lastSortOrder: 'DESC'
+    lastSortOrder: 'DESC',
+    playlistVersion: 0,
+    worksVersion: 0
   }),
 
   getters: {
@@ -43,6 +46,9 @@ export const useAppStore = defineStore('app', {
     toggleSidebar() {
       this.sidebarVisible = !this.sidebarVisible;
     },
+    toggleScanModal() {
+      this.scanModalVisible = !this.scanModalVisible;
+    },
     setScanning(val) {
       this.scanning = val;
     },
@@ -57,6 +63,7 @@ export const useAppStore = defineStore('app', {
       try {
         const result = await window.electronAPI.scanFolder(folder);
         this.scanResult = result;
+        this.bumpWorksVersion();
         setTimeout(() => { this.scanning = false; }, 1500);
       } catch (e) {
         this.scanning = false;
@@ -97,6 +104,12 @@ export const useAppStore = defineStore('app', {
     },
     setPlayMode(mode) {
       this.playMode = mode;
+    },
+    bumpPlaylistVersion() {
+      this.playlistVersion++;
+    },
+    bumpWorksVersion() {
+      this.worksVersion++;
     },
     setCurrentTime(time) {
       this.currentTime = time;

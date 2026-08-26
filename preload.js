@@ -3,7 +3,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('electronAPI', {
   // Folder scanning
   selectFolder: () => ipcRenderer.invoke('dialog:selectFolder'),
+  selectImage: () => ipcRenderer.invoke('dialog:selectImage'),
   scanFolder: (folderPath) => ipcRenderer.invoke('scan:scanFolder', folderPath),
+  detectFolder: (folderPath) => ipcRenderer.invoke('scan:detectFolder', folderPath),
+  importWork: (data) => ipcRenderer.invoke('scan:importWork', data),
 
   // Database
   getWorks: (options) => ipcRenderer.invoke('db:getWorks', options),
@@ -16,6 +19,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getFavorites: () => ipcRenderer.invoke('db:getFavorites'),
   updateWork: (id, data) => ipcRenderer.invoke('db:updateWork', id, data),
   getAllTags: () => ipcRenderer.invoke('db:getAllTags'),
+  deleteWork: (workId) => ipcRenderer.invoke('db:deleteWork', workId),
+  updateWorkSettings: (id, data) => ipcRenderer.invoke('db:updateWorkSettings', id, data),
 
   // Playlists
   getPlaylists: () => ipcRenderer.invoke('db:getPlaylists'),
@@ -28,5 +33,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // File operations
   getFileUrl: (filePath) => ipcRenderer.invoke('file:getFileUrl', filePath),
   getCoverUrl: (coverPath) => ipcRenderer.invoke('file:getCoverUrl', coverPath),
+  saveCroppedImage: (data) => ipcRenderer.invoke('file:saveCroppedImage', data),
   openPath: (folderPath) => ipcRenderer.invoke('shell:openPath', folderPath)
 });

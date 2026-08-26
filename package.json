@@ -27,6 +27,7 @@
   "type": "commonjs",
   "dependencies": {
     "better-sqlite3": "^11.3.0",
+    "cropperjs": "^1.6.2",
     "material-symbols": "^0.46.0",
     "music-metadata": "^10.4.2",
     "pinia": "^2.2.2",

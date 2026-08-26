@@ -93,6 +93,10 @@ export default {
     const router = useRouter();
     const store = useAppStore();
 
+    watch(() => store.worksVersion, () => {
+      if (!props.historyMode) loadWorks();
+    });
+
     const works = ref([]);
     const loading = ref(false);
     const viewMode = ref("grid");

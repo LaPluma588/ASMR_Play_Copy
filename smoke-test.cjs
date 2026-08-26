@@ -74,7 +74,7 @@ app.whenReady().then(async () => {
     res = await scanFolder(TEST_ROOT);
     console.log('SCAN3', JSON.stringify(res));
     const after = db.prepare('SELECT COUNT(*) c FROM works').get().c;
-    if (after !== 1) throw new Error('expected 1 work after deletion, got ' + after);
+    if (after !== 2) throw new Error('scan must be additive (keep existing works), got ' + after);
 
     console.log('ALL_SMOKE_TESTS_PASSED');
     app.exit(0);

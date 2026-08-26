@@ -2,21 +2,16 @@
   <div id="app-root" :class="{ 'dark-mode': store.isDarkMode }">
     <AppHeader @toggle-sidebar="store.toggleSidebar()" @search="handleSearch" />
     <div class="app-layout">
-      <Sidebar :visible="store.sidebarVisible"
-               @select="handleSidebarSelect"
-               @scan-folder="startScan" />
+      <Sidebar :visible="store.sidebarVisible" @select="handleSidebarSelect" @scan-folder="store.toggleScanModal()" />
       <main class="main-content">
-        <router-view :key="$route.fullPath" @scan-folder="startScan" />
+        <router-view :key="$route.fullPath" />
       </main>
     </div>
-    <AudioPlayer ref="player"
-                 :track="store.currentTrack"
-                 :work="store.currentWork"
-                 :visible="store.playerVisible"
-                 @close="store.closePlayer()"
-                 @next="store.playNext()"
-                 @prev="store.playPrev()" />
-    <!-- Scan progress overlay -->
+    <AudioPlayer ref="player" :track="store.currentTrack" :work="store.currentWork" :visible="store.playerVisible"
+      @close="store.closePlayer()" @next="store.playNext()" @prev="store.playPrev()" />
+    <!-- Scan Modal -->
+    <ScanModal v-if="store.scanModalVisible" @close="store.toggleScanModal()" @imported="onImported" />
+    <!-- Scan progress overlay (keep for the old auto-scan) -->
     <div v-if="store.scanning" class="scan-overlay">
       <div class="scan-card">
         <div class="scan-spinner"></div>
@@ -34,10 +29,11 @@ import { useAppStore } from "./store.js";
 import AppHeader from "./components/AppHeader.vue";
 import Sidebar from "./components/Sidebar.vue";
 import AudioPlayer from "./components/AudioPlayer.vue";
+import ScanModal from "./components/ScanModal.vue";
 
 export default {
   name: "App",
-  components: { AppHeader, Sidebar, AudioPlayer },
+  components: { AppHeader, Sidebar, AudioPlayer, ScanModal },
   setup() {
     const store = useAppStore();
     return { store };
@@ -52,12 +48,9 @@ export default {
       else if (item === "history") this.$router.push("/history");
       else if (item && item.id !== undefined) this.$router.push(`/playlist/${item.id}`);
     },
-    async startScan() {
-      try {
-        await this.store.startScan();
-      } catch (e) {
-        alert("扫描出错: " + e.message);
-      }
+    onImported(count) {
+      this.store.toggleScanModal();
+      this.store.bumpWorksVersion();
     },
   },
 };

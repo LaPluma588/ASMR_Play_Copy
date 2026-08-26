@@ -89,13 +89,8 @@ async function scanFolder(rootFolderPath) {
   const entries = fs.readdirSync(rootFolderPath, { withFileTypes: true });
   const folders = entries.filter(e => e.isDirectory());
 
-  // Track existing works to detect deletions
-  const existingPaths = new Set(db.prepare('SELECT folder_path FROM works').all().map(r => r.folder_path));
-  const currentPaths = new Set();
-
   for (const folder of folders) {
     const folderPath = path.join(rootFolderPath, folder.name);
-    currentPaths.add(folderPath);
 
     try {
       const audioFiles = fs.readdirSync(folderPath)
@@ -129,7 +124,6 @@ async function scanFolder(rootFolderPath) {
 
       if (existingWork) {
         // Update existing work
-        existingPaths.delete(folderPath);
         db.prepare('UPDATE works SET title = ?, rj_code = ?, cover_path = ?, duration = ? WHERE id = ?')
           .run(title, rjCode, coverPath, totalDuration, existingWork.id);
 
@@ -159,18 +153,135 @@ async function scanFolder(rootFolderPath) {
     }
   }
 
-  // Remove works whose folders no longer exist
-  for (const oldPath of existingPaths) {
-    if (!currentPaths.has(oldPath)) {
-      const work = db.prepare('SELECT id FROM works WHERE folder_path = ?').get(oldPath);
-      if (work) {
-        db.prepare('DELETE FROM tracks WHERE work_id = ?').run(work.id);
-        db.prepare('DELETE FROM works WHERE id = ?').run(work.id);
-      }
-    }
-  }
-
   return results;
 }
 
-module.exports = { scanFolder };
+/**
+ * Detect works in a folder without importing to DB.
+ * Returns array of detected work info for preview in the import modal.
+ */
+async function detectFolder(rootFolderPath) {
+  if (!fs.existsSync(rootFolderPath)) {
+    return { error: '文件夹不存在: ' + rootFolderPath, works: [] };
+  }
+
+  const entries = fs.readdirSync(rootFolderPath, { withFileTypes: true });
+  const folders = entries.filter(e => e.isDirectory());
+  const works = [];
+
+  // If the selected folder itself contains audio files, treat it as a single work.
+  const rootAudio = fs.readdirSync(rootFolderPath)
+    .filter(f => fs.statSync(path.join(rootFolderPath, f)).isFile())
+    .filter(f => AUDIO_EXTENSIONS.includes(path.extname(f).toLowerCase()))
+    .sort(naturalSort);
+
+  if (rootAudio.length > 0) {
+    const autoCover = findCoverFile(rootFolderPath);
+    const { rjCode, title } = parseFolderName(path.basename(rootFolderPath));
+    works.push({
+      folder_name: path.basename(rootFolderPath),
+      folder_path: rootFolderPath,
+      rj_code: rjCode || '',
+      auto_title: title,
+      auto_cover: autoCover,
+      audio_files: rootAudio,
+      audio_count: rootAudio.length,
+    });
+  }
+
+  for (const folder of folders) {
+    const folderPath = path.join(rootFolderPath, folder.name);
+    try {
+      const audioFiles = fs.readdirSync(folderPath)
+        .filter(f => AUDIO_EXTENSIONS.includes(path.extname(f).toLowerCase()))
+        .sort(naturalSort);
+
+      if (audioFiles.length === 0) continue;
+
+      const autoCover = findCoverFile(folderPath);
+      const { rjCode, title } = parseFolderName(folder.name);
+
+      works.push({
+        folder_name: folder.name,
+        folder_path: folderPath,
+        rj_code: rjCode || '',
+        auto_title: title,
+        auto_cover: autoCover,
+        audio_files: audioFiles,
+        audio_count: audioFiles.length,
+      });
+    } catch (e) {
+      works.push({
+        folder_name: folder.name,
+        folder_path: folderPath,
+        rj_code: '',
+        auto_title: folder.name,
+        auto_cover: null,
+        audio_files: [],
+        audio_count: 0,
+        error: e.message
+      });
+    }
+  }
+
+  return { works };
+}
+
+/**
+ * Import a single work with user-provided metadata.
+ */
+async function importWork(data) {
+  const db = getDatabase();
+  const { folder_path, title, cover_path, tags, rj_code } = data;
+
+  if (!fs.existsSync(folder_path)) {
+    return { success: false, error: '文件夹不存在: ' + folder_path };
+  }
+
+  const audioFiles = fs.readdirSync(folder_path)
+    .filter(f => AUDIO_EXTENSIONS.includes(path.extname(f).toLowerCase()))
+    .sort(naturalSort);
+
+  if (audioFiles.length === 0) {
+    return { success: false, error: '未找到音频文件' };
+  }
+
+  const durations = await Promise.all(audioFiles.map(f => getAudioDuration(path.join(folder_path, f))));
+  let totalDuration = 0;
+  const trackInfos = audioFiles.map((file, index) => {
+    const dur = durations[index] || 0;
+    totalDuration += dur;
+    return {
+      track_number: index + 1,
+      title: path.parse(file).name,
+      file_path: path.join(folder_path, file),
+      duration: dur
+    };
+  });
+
+  const existing = db.prepare('SELECT id FROM works WHERE folder_path = ?').get(folder_path);
+  if (existing) {
+    db.prepare('UPDATE works SET title = ?, rj_code = ?, cover_path = ?, duration = ?, tags = ? WHERE id = ?')
+      .run(title, rj_code || null, cover_path || null, totalDuration, JSON.stringify(tags || []), existing.id);
+    db.prepare('DELETE FROM tracks WHERE work_id = ?').run(existing.id);
+    const insertTrack = db.prepare('INSERT INTO tracks (work_id, track_number, title, file_path, duration) VALUES (?, ?, ?, ?, ?)');
+    for (const track of trackInfos) {
+      insertTrack.run(existing.id, track.track_number, track.title, track.file_path, track.duration);
+    }
+    return { success: true, id: existing.id, action: 'updated' };
+  }
+
+  const result = db.prepare(
+    'INSERT INTO works (rj_code, title, cover_path, folder_path, duration, tags) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(rj_code || null, title, cover_path || null, folder_path, totalDuration, JSON.stringify(tags || []));
+
+  const workId = result.lastInsertRowid;
+  const insertTrack = db.prepare('INSERT INTO tracks (work_id, track_number, title, file_path, duration) VALUES (?, ?, ?, ?, ?)');
+  for (const track of trackInfos) {
+    insertTrack.run(workId, track.track_number, track.title, track.file_path, track.duration);
+  }
+
+  return { success: true, id: workId, action: 'imported' };
+}
+
+module.exports = { scanFolder, detectFolder, importWork };

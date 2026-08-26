@@ -29,6 +29,12 @@
         <button class="track-play-btn" @click.stop="playItem(item)">
           <span class="material-symbols-outlined">{{ currentTrackId === item.track_id && isPlaying ? "pause" : "play_arrow" }}</span>
         </button>
+        <div class="track-cover-mini" v-if="item.cover_url">
+          <img :src="item.cover_url" style="width:36px;height:36px;border-radius:4px;object-fit:cover;" />
+        </div>
+        <div class="track-cover-mini no-cover" v-else>
+          <span class="material-symbols-outlined" style="font-size:18px;">music_note</span>
+        </div>
         <div style="flex:1;overflow:hidden;">
           <div class="track-title" :title="item.track_title">{{ item.track_title || "未知音轨" }}</div>
           <div style="font-size:12px;color:var(--text-muted);">{{ item.work_title }}</div>
@@ -75,7 +81,13 @@ export default {
         const id = route.params.id;
         const playlists = await window.electronAPI.getPlaylists();
         playlist.value = playlists.find(p => String(p.id) === String(id)) || null;
-        items.value = await window.electronAPI.getPlaylistItems(id);
+        const raw = await window.electronAPI.getPlaylistItems(id);
+        items.value = await Promise.all(raw.map(async (item) => {
+          const coverUrl = item.cover_path
+            ? await window.electronAPI.getCoverUrl(item.cover_path).catch(() => null)
+            : null;
+          return { ...item, cover_url: coverUrl };
+        }));
       } catch (e) {
         console.error("Failed to load playlist:", e);
       } finally {
@@ -109,6 +121,7 @@ export default {
     async function removeItem(item) {
       try {
         await window.electronAPI.removePlaylistItem(item.id);
+        store.bumpPlaylistVersion();
         await loadPlaylist();
       } catch (e) {
         alert("移除失败: " + e.message);
@@ -120,6 +133,7 @@ export default {
       if (!confirm(`确定删除播放列表「${playlist.value.name}」？`)) return;
       try {
         await window.electronAPI.deletePlaylist(playlist.value.id);
+        store.bumpPlaylistVersion();
         router.push("/");
       } catch (e) {
         alert("删除失败: " + e.message);

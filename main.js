@@ -16,7 +16,8 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      webSecurity: false
     },
     icon: path.join(__dirname, 'src/assets/icon.png'),
     show: false
@@ -142,7 +143,9 @@ ipcMain.handle('db:getWorks', async (event, options) => {
   const offset = ((page || 1) - 1) * limit;
 
   const countResult = db.prepare('SELECT COUNT(*) as total FROM works ' + where).get(...params);
-  const works = db.prepare('SELECT * FROM works ' + where + ' ' + orderClause + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
+  const works = db.prepare(
+    'SELECT *, EXISTS(SELECT 1 FROM favorites f WHERE f.work_id = works.id) as isFavorite FROM works ' + where + ' ' + orderClause + ' LIMIT ? OFFSET ?'
+  ).all(...params, limit, offset);
 
   return { works, total: countResult.total, page: page || 1, pageSize: limit };
 });
@@ -196,7 +199,7 @@ ipcMain.handle('db:toggleFavorite', async (event, workId) => {
 
 ipcMain.handle('db:getFavorites', async (event) => {
   const db = getDatabase();
-  return db.prepare('SELECT w.* FROM works w JOIN favorites f ON w.id = f.work_id ORDER BY f.created_at DESC').all();
+  return db.prepare('SELECT w.*, 1 as isFavorite FROM works w JOIN favorites f ON w.id = f.work_id ORDER BY f.created_at DESC').all();
 });
 
 ipcMain.handle('db:updateWork', async (event, id, data) => {
@@ -228,7 +231,50 @@ ipcMain.handle('db:getAllTags', async (event) => {
   return Array.from(tagSet).sort();
 });
 
+// Update work settings (title, cover, tags, folder path)
+ipcMain.handle('db:updateWorkSettings', async (event, id, data) => {
+  const db = getDatabase();
+  const fields = [];
+  const params = [];
+  for (const [key, value] of Object.entries(data)) {
+    if (key === 'id' || key === 'tracks' || key === 'isFavorite') continue;
+    fields.push(key + ' = ?');
+    params.push(value);
+  }
+  if (fields.length === 0) return true;
+  params.push(id);
+  db.prepare('UPDATE works SET ' + fields.join(', ') + ' WHERE id = ?').run(...params);
+  return true;
+});
+
 // Playlists
+// Import modal
+ipcMain.handle('scan:detectFolder', async (event, folderPath) => {
+  const { detectFolder } = require('./src/scanner/folder-scanner');
+  return await detectFolder(folderPath);
+});
+
+ipcMain.handle('scan:importWork', async (event, data) => {
+  const { importWork } = require('./src/scanner/folder-scanner');
+  return await importWork(data);
+});
+
+ipcMain.handle('dialog:selectImage', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openFile'],
+    title: '选择封面图片',
+    filters: [{ name: '图片文件', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'] }]
+  });
+  if (result.canceled) return null;
+  return result.filePaths[0];
+});
+
+ipcMain.handle('db:deleteWork', async (event, workId) => {
+  const db = getDatabase();
+  db.prepare('DELETE FROM works WHERE id = ?').run(workId);
+  return true;
+});
+
 ipcMain.handle('db:getPlaylists', async () => {
   const db = getDatabase();
   return db.prepare('SELECT * FROM playlists ORDER BY created_at DESC').all();
@@ -276,6 +322,24 @@ ipcMain.handle('file:getFileUrl', async (event, filePath) => {
 ipcMain.handle('file:getCoverUrl', async (event, coverPath) => {
   if (!coverPath) return null;
   return 'file:///' + coverPath.replace(/\\/g, '/');
+});
+
+// Save a cropped cover image (dataURL) into a target folder, returns saved path.
+ipcMain.handle('file:saveCroppedImage', async (event, { dataUrl, folderPath }) => {
+  try {
+    const match = dataUrl.match(/^data:image\/([a-zA-Z]+);base64,(.+)$/);
+    if (!match) return { success: false, error: '无效的图片数据' };
+    const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+    const base64 = match[2];
+    const fileName = 'cover-cropped-' + Date.now() + '.' + ext;
+    const targetDir = folderPath || app.getPath('userData');
+    if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
+    const targetPath = path.join(targetDir, fileName);
+    fs.writeFileSync(targetPath, Buffer.from(base64, 'base64'));
+    return { success: true, path: targetPath };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
 });
 
 ipcMain.handle('shell:openPath', async (event, folderPath) => {

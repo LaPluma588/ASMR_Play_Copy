@@ -47,13 +47,17 @@
             <span class="material-symbols-outlined">folder</span>
             打开文件夹
           </button>
-          <button class="btn btn-outline" @click="showEditModal = true">
-            <span class="material-symbols-outlined">edit</span>
-            编辑元数据
-          </button>
           <button class="btn btn-outline" @click="showPlaylistModal = true">
             <span class="material-symbols-outlined">playlist_add</span>
             添加到播放列表
+          </button>
+          <button class="btn btn-outline" @click="showSettingsModal = true">
+            <span class="material-symbols-outlined">settings</span>
+            设置
+          </button>
+          <button class="btn btn-outline btn-danger" @click="deleteWork">
+            <span class="material-symbols-outlined">delete</span>
+            从库中删除
           </button>
         </div>
         <div style="margin-top: 8px; font-size: 12px; color: var(--text-muted);">
@@ -69,39 +73,8 @@
       @play-track="handlePlayTrack"
     />
 
-    <!-- Edit metadata modal -->
-    <div v-if="showEditModal" class="modal-overlay" @click.self="showEditModal = false">
-      <div class="modal-card">
-        <h3>编辑元数据</h3>
-        <div class="modal-field">
-          <label>作品标题</label>
-          <input v-model="editForm.title" type="text" />
-        </div>
-        <div class="modal-field">
-          <label>社团</label>
-          <input v-model="editForm.circle" type="text" />
-        </div>
-        <div class="modal-field">
-          <label>声优</label>
-          <input v-model="editForm.artist" type="text" />
-        </div>
-        <div class="modal-field">
-          <label>评分 (0-5)</label>
-          <input v-model="editForm.rating" type="number" min="0" max="5" step="0.1" />
-        </div>
-        <div class="modal-field">
-          <label>标签（逗号分隔）</label>
-          <input v-model="editForm.tagsText" type="text" placeholder="ASMR, 添い寝, 耳舐め" />
-        </div>
-        <div class="modal-actions">
-          <button class="btn btn-outline" @click="showEditModal = false">取消</button>
-          <button class="btn btn-primary" @click="saveMetadata">保存</button>
-        </div>
-      </div>
-    </div>
-
     <!-- Add to playlist modal -->
-    <div v-if="showPlaylistModal" class="modal-overlay" @click.self="showPlaylistModal = false">
+    <div v-if="showPlaylistModal" class="modal-overlay" @mousedown.self="showPlaylistModal = false">
       <div class="modal-card">
         <h3>添加到播放列表</h3>
         <div v-if="playlists.length === 0" style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">暂无播放列表，请先新建</div>
@@ -121,6 +94,14 @@
         </div>
       </div>
     </div>
+
+    <!-- Settings modal -->
+    <SettingsModal
+      v-if="showSettingsModal && work"
+      :work="work"
+      @close="showSettingsModal = false"
+      @saved="loadWork"
+    />
   </div>
 
   <!-- Loading -->
@@ -145,10 +126,11 @@ import { ref, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "../store.js";
 import TrackList from "../components/TrackList.vue";
+import SettingsModal from "../components/SettingsModal.vue";
 
 export default {
   name: "WorkDetail",
-  components: { TrackList },
+  components: { TrackList, SettingsModal },
   props: {
     id: [String, Number],
   },
@@ -160,11 +142,11 @@ export default {
     const work = ref(null);
     const loading = ref(true);
     const coverUrl = ref(null);
-    const showEditModal = ref(false);
     const showPlaylistModal = ref(false);
+    const showSettingsModal = ref(false);
     const playlists = ref([]);
     const newPlaylistName = ref("");
-    const editForm = ref({ title: "", circle: "", artist: "", rating: 0, tagsText: "" });
+
 
     async function loadWork() {
       loading.value = true;
@@ -201,39 +183,13 @@ export default {
       if (!work.value) return;
       const isFav = await window.electronAPI.toggleFavorite(work.value.id);
       work.value.isFavorite = isFav;
+      store.bumpWorksVersion();
     }
 
     async function openFolder() {
       if (!work.value?.folder_path) return;
       const res = await window.electronAPI.openPath(work.value.folder_path);
       if (!res.success) alert("无法打开文件夹: " + (res.error || "未知错误"));
-    }
-
-    function openEdit() {
-      editForm.value = {
-        title: work.value.title || "",
-        circle: work.value.circle || "",
-        artist: work.value.artist || "",
-        rating: work.value.rating || 0,
-        tagsText: (work.value.tags || []).join(", "),
-      };
-      showEditModal.value = true;
-    }
-
-    async function saveMetadata() {
-      try {
-        await window.electronAPI.updateWork(work.value.id, {
-          title: editForm.value.title,
-          circle: editForm.value.circle,
-          artist: editForm.value.artist,
-          rating: parseFloat(editForm.value.rating) || 0,
-          tags: JSON.stringify(editForm.value.tagsText.split(",").map(s => s.trim()).filter(Boolean)),
-        });
-        showEditModal.value = false;
-        await loadWork();
-      } catch (e) {
-        alert("保存失败: " + e.message);
-      }
     }
 
     async function loadPlaylists() {
@@ -251,6 +207,7 @@ export default {
       if (!track) return;
       try {
         await window.electronAPI.addToPlaylist({ playlistId: pl.id, trackId: track.id, workId: work.value.id });
+        store.bumpPlaylistVersion();
         showPlaylistModal.value = false;
       } catch (e) {
         alert("添加失败: " + e.message);
@@ -273,6 +230,18 @@ export default {
       router.push({ path: "/", query: { tags: tag } });
     }
 
+    async function deleteWork() {
+      if (!work.value) return;
+      if (!confirm(`确定要将「${work.value.title}」从库中删除吗？文件不会被删除。`)) return;
+      try {
+        await window.electronAPI.deleteWork(work.value.id);
+        store.bumpWorksVersion();
+        router.push('/');
+      } catch (e) {
+        alert('删除失败: ' + e.message);
+      }
+    }
+
     function formatDuration(seconds) {
       if (!seconds) return "0:00";
       const h = Math.floor(seconds / 3600);
@@ -287,15 +256,20 @@ export default {
       () => loadWork()
     );
 
+    watch(
+      () => store.worksVersion,
+      () => loadWork()
+    );
+
     onMounted(() => {
       loadWork();
       loadPlaylists();
     });
 
     return {
-      work, loading, coverUrl, showEditModal, showPlaylistModal, playlists, newPlaylistName, editForm,
-      handlePlayTrack, playAll, toggleFavorite, openFolder, openEdit, saveMetadata,
-      addToPlaylist, createAndAdd, filterByTag, formatDuration,
+      work, loading, coverUrl, showPlaylistModal, showSettingsModal, playlists, newPlaylistName,
+      handlePlayTrack, playAll, toggleFavorite, openFolder,
+      addToPlaylist, createAndAdd, filterByTag, formatDuration, deleteWork,
     };
   },
 };
