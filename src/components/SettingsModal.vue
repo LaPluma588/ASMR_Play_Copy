@@ -1,7 +1,11 @@
 <template>
+  <!--
+    图标说明：本文件所有 material-symbols-outlined 图标来自 Google Material Symbols
+    (https://fonts.google.com/icons)，样式全局引入自 material-symbols/outlined.css。
+  -->
   <div class="modal-overlay" @mousedown.self="close">
-    <div class="modal-card" style="width:540px;">
-      <h3 style="display:flex;align-items:center;gap:8px;">
+    <div class="modal-card" style="width: 540px">
+      <h3 style="display: flex; align-items: center; gap: 8px">
         <span class="material-symbols-outlined">settings</span>
         编辑信息
       </h3>
@@ -9,7 +13,7 @@
       <!-- Cover -->
       <div class="modal-field">
         <label>封面</label>
-        <div style="display:flex;align-items:center;gap:16px;">
+        <div style="display: flex; align-items: center; gap: 16px">
           <div
             class="cover-uploader"
             :class="{ dragging: dragActive }"
@@ -28,10 +32,15 @@
               <span>更换封面</span>
             </div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--text-muted);">
+          <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--text-muted)">
             <span>点击图片或拖拽图片到封面区域</span>
-            <button v-if="form.cover_path" class="btn btn-outline" @click="removeCover" style="font-size:12px;padding:4px 10px;color:var(--danger);">
-              <span class="material-symbols-outlined" style="font-size:14px;">delete</span>
+            <button
+              v-if="form.cover_path"
+              class="btn btn-outline"
+              @click="removeCover"
+              style="font-size: 12px; padding: 4px 10px; color: var(--danger)"
+            >
+              <span class="material-symbols-outlined" style="font-size: 14px">delete</span>
               移除封面
             </button>
           </div>
@@ -65,10 +74,14 @@
 
       <div class="modal-field">
         <label>仓库地址</label>
-        <div style="display:flex;gap:8px;">
-          <input v-model="form.folder_path" type="text" disabled style="flex:1;opacity:0.6;" />
-          <button class="btn btn-outline" @click="pickFolder" style="font-size:12px;padding:4px 10px;flex-shrink:0;">
-            <span class="material-symbols-outlined" style="font-size:14px;">folder</span>
+        <div style="display: flex; gap: 8px">
+          <input v-model="form.folder_path" type="text" disabled style="flex: 1; opacity: 0.6" />
+          <button
+            class="btn btn-outline"
+            @click="pickFolder"
+            style="font-size: 12px; padding: 4px 10px; flex-shrink: 0"
+          >
+            <span class="material-symbols-outlined" style="font-size: 14px">folder</span>
             更换
           </button>
         </div>
@@ -76,7 +89,7 @@
 
       <div class="modal-actions">
         <button class="btn btn-outline" @click="close">取消</button>
-        <button class="btn btn-primary" @click="save" :disabled="saving">{{ saving ? '保存中...' : '保存' }}</button>
+        <button class="btn btn-primary" @click="save" :disabled="saving">{{ saving ? "保存中..." : "保存" }}</button>
       </div>
     </div>
 
@@ -84,127 +97,142 @@
     <ImageCropperModal
       v-if="cropperSrc"
       :imageSrc="cropperSrc"
-      :aspectRatio="4/3"
+      :aspectRatio="4 / 3"
       @close="cropperSrc = null"
       @cropped="onCropped"
     />
   </div>
 </template>
 
-<script>
+<script setup>
+/**
+ * SettingsModal — 设置/编辑信息模态框
+ * 可编辑：封面（点击/拖拽 + 裁剪）、库名、社团、声优、评分、标签、仓库地址。
+ * 保存后通过 store.bumpWorksVersion() 触发音声库响应式刷新。
+ */
 import { ref } from "vue";
-import { useAppStore } from "../store.js";
+import { useAppStore } from "@/store.js";
 import ImageCropperModal from "./ImageCropperModal.vue";
 
-export default {
-  name: "SettingsModal",
-  components: { ImageCropperModal },
-  props: {
-    work: { type: Object, required: true },
-  },
-  emits: ["close", "saved"],
-  setup(props, { emit }) {
-    const store = useAppStore();
-    const tags = Array.isArray(props.work.tags) ? props.work.tags : (typeof props.work.tags === "string" ? JSON.parse(props.work.tags || "[]") : []);
-    const form = ref({
-      title: props.work.title || "",
-      circle: props.work.circle || "",
-      artist: props.work.artist || "",
-      rating: props.work.rating || 0,
-      folder_path: props.work.folder_path || "",
-      cover_path: props.work.cover_path || null,
-      tagsText: tags.join(", "),
+defineOptions({ name: "SettingsModal" });
+const props = defineProps({
+  work: { type: Object, required: true },
+});
+const emit = defineEmits(["close", "saved"]);
+
+const store = useAppStore();
+// 兼容字符串 / 数组两种 tags 存储格式
+const tags = Array.isArray(props.work.tags)
+  ? props.work.tags
+  : typeof props.work.tags === "string"
+    ? JSON.parse(props.work.tags || "[]")
+    : [];
+const form = ref({
+  title: props.work.title || "",
+  circle: props.work.circle || "",
+  artist: props.work.artist || "",
+  rating: props.work.rating || 0,
+  folder_path: props.work.folder_path || "",
+  cover_path: props.work.cover_path || null,
+  tagsText: tags.join(", "),
+});
+const coverPreview = ref(null); // 封面预览 URL
+const cropperSrc = ref(null); // 裁剪器图片来源
+const saving = ref(false); // 是否保存中
+const dragActive = ref(false); // 是否拖拽图片到封面区域
+
+/** 加载当前封面预览 */
+async function loadCoverPreview() {
+  if (form.value.cover_path) {
+    coverPreview.value = await window.electronAPI.getCoverUrl(form.value.cover_path).catch(() => null);
+  } else {
+    coverPreview.value = null;
+  }
+}
+loadCoverPreview();
+
+/** 重新选择仓库文件夹 */
+async function pickFolder() {
+  const folder = await window.electronAPI.selectFolder();
+  if (!folder) return;
+  form.value.folder_path = folder;
+}
+
+/** 点击封面：选择图片后打开裁剪器 */
+function pickCover() {
+  window.electronAPI
+    .selectImage()
+    .then((filePath) => {
+      if (!filePath) return;
+      return window.electronAPI.getFileUrl(filePath);
+    })
+    .then((url) => {
+      if (url) cropperSrc.value = url;
     });
-    const coverPreview = ref(null);
-    const cropperSrc = ref(null);
-    const saving = ref(false);
-    const dragActive = ref(false);
+}
 
-    async function loadCoverPreview() {
-      if (form.value.cover_path) {
-        coverPreview.value = await window.electronAPI.getCoverUrl(form.value.cover_path).catch(() => null);
-      } else {
-        coverPreview.value = null;
-      }
-    }
-    loadCoverPreview();
+/** 拖拽图片到封面区域 */
+function onDropCover(e) {
+  dragActive.value = false;
+  const file = e.dataTransfer?.files?.[0];
+  if (!file || !file.type.startsWith("image/")) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    cropperSrc.value = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
 
-    async function pickFolder() {
-      const folder = await window.electronAPI.selectFolder();
-      if (!folder) return;
-      form.value.folder_path = folder;
-    }
+/** 裁剪完成：保存到文件夹并更新预览 */
+async function onCropped(dataUrl) {
+  cropperSrc.value = null;
+  const res = await window.electronAPI.saveCroppedImage({ dataUrl, folderPath: form.value.folder_path });
+  if (res.success) {
+    form.value.cover_path = res.path;
+    coverPreview.value = res.path ? await window.electronAPI.getCoverUrl(res.path) : null;
+  } else {
+    alert("保存封面失败: " + (res.error || ""));
+  }
+}
 
-    function pickCover() {
-      window.electronAPI.selectImage().then((filePath) => {
-        if (!filePath) return;
-        return window.electronAPI.getFileUrl(filePath);
-      }).then((url) => {
-        if (url) cropperSrc.value = url;
-      });
-    }
+/** 移除封面 */
+function removeCover() {
+  form.value.cover_path = null;
+  coverPreview.value = null;
+}
 
-    function onDropCover(e) {
-      dragActive.value = false;
-      const file = e.dataTransfer?.files?.[0];
-      if (!file || !file.type.startsWith("image/")) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        cropperSrc.value = reader.result;
-      };
-      reader.readAsDataURL(file);
-    }
+/** 保存所有设置 */
+async function save() {
+  saving.value = true;
+  try {
+    const tagsArr = form.value.tagsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    await window.electronAPI.updateWorkSettings(props.work.id, {
+      title: form.value.title,
+      circle: form.value.circle,
+      artist: form.value.artist,
+      rating: parseFloat(form.value.rating) || 0,
+      cover_path: form.value.cover_path,
+      folder_path: form.value.folder_path,
+      tags: JSON.stringify(tagsArr),
+    });
+    store.bumpWorksVersion(); // 触发音声库响应式刷新
+    emit("saved");
+    emit("close");
+  } catch (e) {
+    alert("保存失败: " + e.message);
+  } finally {
+    saving.value = false;
+  }
+}
 
-    async function onCropped(dataUrl) {
-      cropperSrc.value = null;
-      const res = await window.electronAPI.saveCroppedImage({ dataUrl, folderPath: form.value.folder_path });
-      if (res.success) {
-        form.value.cover_path = res.path;
-        coverPreview.value = res.path ? await window.electronAPI.getCoverUrl(res.path) : null;
-      } else {
-        alert("保存封面失败: " + (res.error || ""));
-      }
-    }
-
-    function removeCover() {
-      form.value.cover_path = null;
-      coverPreview.value = null;
-    }
-
-    async function save() {
-      saving.value = true;
-      try {
-        const tagsArr = form.value.tagsText.split(",").map(s => s.trim()).filter(Boolean);
-        await window.electronAPI.updateWorkSettings(props.work.id, {
-          title: form.value.title,
-          circle: form.value.circle,
-          artist: form.value.artist,
-          rating: parseFloat(form.value.rating) || 0,
-          cover_path: form.value.cover_path,
-          folder_path: form.value.folder_path,
-          tags: JSON.stringify(tagsArr),
-        });
-        store.bumpWorksVersion();
-        emit("saved");
-        emit("close");
-      } catch (e) {
-        alert("保存失败: " + e.message);
-      } finally {
-        saving.value = false;
-      }
-    }
-
-    function close() {
-      if (cropperSrc.value) return;
-      emit("close");
-    }
-
-    return {
-      form, coverPreview, cropperSrc, saving, dragActive,
-      pickFolder, pickCover, onDropCover, onCropped, removeCover, save, close,
-    };
-  },
-};
+/** 关闭（裁剪器打开时不允许关闭外层） */
+function close() {
+  if (cropperSrc.value) return;
+  emit("close");
+}
 </script>
 
 <style scoped>

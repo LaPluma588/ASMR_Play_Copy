@@ -56,7 +56,15 @@ npm run test:smoke        # 无头冒烟测试（扫描器 + 数据库 + 播放�
 npm run test:ui           # Electron UI 测试（截图 + DOM 检查）
 ```
 
-> 打包前请先运行 `npm run test:smoke`。
+### 代码规范
+
+```bash
+npm run lint              # ESLint 检查并自动修复
+npm run lint:check        # 仅检查（不修改）
+npm run format            # Prettier 格式化代码
+```
+
+> 打包前请先运行 `npm run test:smoke` 与 `npm run lint:check`。
 
 ### 打包
 

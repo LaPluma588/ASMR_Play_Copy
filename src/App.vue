@@ -7,8 +7,15 @@
         <router-view :key="$route.fullPath" />
       </main>
     </div>
-    <AudioPlayer ref="player" :track="store.currentTrack" :work="store.currentWork" :visible="store.playerVisible"
-      @close="store.closePlayer()" @next="store.playNext()" @prev="store.playPrev()" />
+    <AudioPlayer
+      ref="player"
+      :track="store.currentTrack"
+      :work="store.currentWork"
+      :visible="store.playerVisible"
+      @close="store.closePlayer()"
+      @next="store.playNext()"
+      @prev="store.playPrev()"
+    />
     <!-- Scan Modal -->
     <ScanModal v-if="store.scanModalVisible" @close="store.toggleScanModal()" @imported="onImported" />
     <!-- Scan progress overlay (keep for the old auto-scan) -->
@@ -24,34 +31,34 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { useRouter } from "vue-router";
 import { useAppStore } from "./store.js";
 import AppHeader from "./components/AppHeader.vue";
 import Sidebar from "./components/Sidebar.vue";
 import AudioPlayer from "./components/AudioPlayer.vue";
 import ScanModal from "./components/ScanModal.vue";
 
-export default {
-  name: "App",
-  components: { AppHeader, Sidebar, AudioPlayer, ScanModal },
-  setup() {
-    const store = useAppStore();
-    return { store };
-  },
-  methods: {
-    handleSearch(query) {
-      this.$router.push({ path: "/", query: { search: query } });
-    },
-    handleSidebarSelect(item) {
-      if (item === "home") this.$router.push("/");
-      else if (item === "favorites") this.$router.push("/?favorites=1");
-      else if (item === "history") this.$router.push("/history");
-      else if (item && item.id !== undefined) this.$router.push(`/playlist/${item.id}`);
-    },
-    onImported(count) {
-      this.store.toggleScanModal();
-      this.store.bumpWorksVersion();
-    },
-  },
-};
+const router = useRouter();
+const store = useAppStore();
+
+/** 顶部搜索：跳转到音声库页并携带搜索关键词 */
+function handleSearch(query) {
+  store.lastSearchQuery = query;
+  router.push({ path: "/", query: { search: query } });
+}
+
+/** 侧边栏导航选择 */
+function handleSidebarSelect(item) {
+  if (item === "home") router.push("/");
+  else if (item === "favorites") router.push("/?favorites=1");
+  else if (item === "history") router.push("/history");
+  else if (item && item.id !== undefined) router.push(`/playlist/${item.id}`);
+}
+
+/** 导入完成回调：关闭模态框并触发音声库响应式刷新 */
+function onImported() {
+  store.toggleScanModal();
+  store.bumpWorksVersion();
+}
 </script>

@@ -1,18 +1,29 @@
-const Database = require('better-sqlite3');
-const path = require('path');
-const { app } = require('electron');
+/**
+ * SQLite 数据库初始化与访问
+ *
+ * 依赖：better-sqlite3（同步 API 的 SQLite 驱动，https://github.com/WiseLibs/better-sqlite3）
+ * 数据库文件：`app.getPath('userData')/asmr-local.db`（Windows 下为 %APPDATA%\asmr-local\）
+ *
+ * 特性：WAL 日志模式（读写并发更好）+ 外键约束开启。
+ * schema.sql 与本文件中的建表语句一致，schema.sql 仅作参考文档。
+ */
+const Database = require("better-sqlite3");
+const path = require("path");
+const { app } = require("electron");
 
 let db = null;
 
+/** 初始化数据库：打开文件、开启 WAL 与外键、建表（首次运行自动创建） */
 function initDatabase() {
-  const dbPath = path.join(app.getPath('userData'), 'asmr-local.db');
+  const dbPath = path.join(app.getPath("userData"), "asmr-local.db");
   db = new Database(dbPath);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
   createTables();
   return db;
 }
 
+/** 建表：works / tracks / play_history / playlists / playlist_items / favorites */
 function createTables() {
   db.exec(`
     CREATE TABLE IF NOT EXISTS works (
@@ -75,9 +86,10 @@ function createTables() {
   `);
 }
 
+/** 获取数据库实例（未初始化时抛出错误） */
 function getDatabase() {
   if (!db) {
-    throw new Error('Database not initialized. Call initDatabase() first.');
+    throw new Error("Database not initialized. Call initDatabase() first.");
   }
   return db;
 }

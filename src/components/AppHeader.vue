@@ -1,4 +1,8 @@
 <template>
+  <!--
+    图标说明：本文件所有 material-symbols-outlined 图标来自 Google Material Symbols
+    (https://fonts.google.com/icons)，样式全局引入自 material-symbols/outlined.css。
+  -->
   <header class="app-header">
     <button class="header-btn" @click="$emit('toggle-sidebar')" title="切换侧边栏">
       <span class="material-symbols-outlined">menu</span>
@@ -25,32 +29,34 @@
   </header>
 </template>
 
-<script>
+<script setup>
+/**
+ * AppHeader — 顶部导航栏
+ * 包含：侧边栏开关、Logo、搜索框（400ms 防抖）、暗色/亮色切换。
+ * 图标：Google Material Symbols（见模板顶部注释）。
+ */
 import { ref, computed } from "vue";
-import { useAppStore } from "../store.js";
+import { useAppStore } from "@/store.js";
 
-export default {
-  name: "AppHeader",
-  emits: ["toggle-sidebar", "search"],
-  setup(props, { emit }) {
-    const store = useAppStore();
-    const searchQuery = ref("");
-    let searchTimeout = null;
+const emit = defineEmits(["toggle-sidebar", "search"]);
 
-    const isDark = computed(() => store.isDarkMode);
+const store = useAppStore();
+const searchQuery = ref("");
+let searchTimeout = null;
 
-    function toggleDark() {
-      store.toggleDarkMode();
-    }
+/** 是否为暗色模式 */
+const isDark = computed(() => store.isDarkMode);
 
-    function onSearchInput() {
-      if (searchTimeout) clearTimeout(searchTimeout);
-      searchTimeout = setTimeout(() => {
-        emit("search", searchQuery.value);
-      }, 400);
-    }
+/** 切换暗色 / 亮色模式 */
+function toggleDark() {
+  store.toggleDarkMode();
+}
 
-    return { searchQuery, isDark, toggleDark, onSearchInput };
-  },
-};
+/** 输入防抖搜索（400ms） */
+function onSearchInput() {
+  if (searchTimeout) clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => {
+    emit("search", searchQuery.value);
+  }, 400);
+}
 </script>

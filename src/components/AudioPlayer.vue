@@ -1,4 +1,8 @@
 <template>
+  <!--
+    图标说明：本文件所有 material-symbols-outlined 图标来自 Google Material Symbols
+    (https://fonts.google.com/icons)，样式全局引入自 material-symbols/outlined.css。
+  -->
   <Transition name="player-swap" mode="out-in">
     <!-- Footer (collapsed) - spans main content width -->
     <div v-if="visible && collapsed" class="player-footer" :style="footerStyle">
@@ -49,7 +53,17 @@
       <div class="player-body">
         <div class="player-cover-row">
           <img v-if="coverUrl" :src="coverUrl" class="player-cover" />
-          <div v-else class="player-cover" style="display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--text-muted);">
+          <div
+            v-else
+            class="player-cover"
+            style="
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 24px;
+              color: var(--text-muted);
+            "
+          >
             <span class="material-symbols-outlined">music_note</span>
           </div>
           <div class="player-track-info">
@@ -105,7 +119,13 @@
             :value="isMuted ? 0 : volume"
             @input="onVolumeChange"
           />
-          <button class="ctrl-btn" :class="{ 'active-mode': playMode === 'shuffle' }" @click="cyclePlayMode" :title="playModeLabel" style="width: 28px; height: 28px; font-size: 16px;">
+          <button
+            class="ctrl-btn"
+            :class="{ 'active-mode': playMode === 'shuffle' }"
+            @click="cyclePlayMode"
+            :title="playModeLabel"
+            style="width: 28px; height: 28px; font-size: 16px"
+          >
             <span class="material-symbols-outlined">{{ playModeIcon }}</span>
           </button>
         </div>
@@ -117,16 +137,24 @@
         </div>
 
         <!-- Queue -->
-        <div v-if="showQueue" style="margin-top: 8px; max-height: 160px; overflow-y: auto;">
+        <div v-if="showQueue" style="margin-top: 8px; max-height: 160px; overflow-y: auto">
           <div
             v-for="(t, i) in playQueue"
             :key="t.id"
-            style="display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;font-size:12px;cursor:pointer;"
+            style="
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              padding: 4px 8px;
+              border-radius: 4px;
+              font-size: 12px;
+              cursor: pointer;
+            "
             :style="{ background: i === queueIndex ? 'var(--accent-light)' : 'transparent' }"
             @click="jumpToTrack(i)"
           >
-            <span style="color:var(--text-muted);width:16px;">{{ i + 1 }}</span>
-            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ t.title }}</span>
+            <span style="color: var(--text-muted); width: 16px">{{ i + 1 }}</span>
+            <span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ t.title }}</span>
           </div>
         </div>
       </div>
@@ -134,314 +162,308 @@
   </Transition>
 </template>
 
-<script>
+<script setup>
+/**
+ * AudioPlayer — 音频播放器
+ * 双形态：右下角小窗（展开态）+ 底部 Footer（收起态），互相切换带过渡动画。
+ * 音频引擎使用 Web Audio API（AudioContext + GainNode 控音量）。
+ * 快捷键：Space 播放/暂停，←/→ 快退/快进，↑/↓ 音量。
+ */
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
-import { useAppStore } from "../store.js";
+import { useAppStore } from "@/store.js";
 
-export default {
-  name: "AudioPlayer",
-  props: {
-    track: Object,
-    work: Object,
-    visible: Boolean,
+defineOptions({ name: "AudioPlayer" });
+const props = defineProps({
+  track: Object,
+  work: Object,
+  visible: Boolean,
+});
+const emit = defineEmits(["close", "next", "prev"]);
+
+const store = useAppStore();
+const collapsed = ref(false); // true = 底部 Footer 收缩态, false = 右下角小窗
+const showQueue = ref(false); // 是否展开播放队列
+const coverUrl = ref(null); // 封面 URL
+const audioContext = ref(null); // Web Audio API 上下文
+const audioElement = ref(null); // <audio> 元素
+const gainNode = ref(null); // 音量增益节点
+const isMuted = ref(false); // 是否静音
+const prevVolume = ref(0.8); // 静音前的音量
+const progressBar = ref(null); // 小窗进度条 DOM 引用
+const footerProgressBar = ref(null); // Footer 进度条 DOM 引用
+
+// ==================== 从 store 派生的状态 ====================
+const currentTrack = computed(() => store.currentTrack);
+const currentWork = computed(() => store.currentWork);
+const isPlaying = computed(() => store.isPlaying);
+const currentTime = computed(() => store.currentTime);
+const duration = computed(() => store.duration);
+const volume = computed(() => store.volume);
+const playMode = computed(() => store.playMode);
+const playQueue = computed(() => store.playQueue);
+const queueIndex = computed(() => store.queueIndex);
+
+/** Footer 宽度与 main 内容区对齐（随侧边栏展开/收起联动） */
+const footerStyle = computed(() => ({
+  left: store.sidebarVisible ? "240px" : "0",
+}));
+
+/** 进度百分比 */
+const progressPercent = computed(() => {
+  if (duration.value === 0) return 0;
+  return (currentTime.value / duration.value) * 100;
+});
+
+/** 播放模式对应图标（Material Symbols） */
+const playModeIcon = computed(() => {
+  if (playMode.value === "shuffle") return "shuffle";
+  if (playMode.value === "single-loop") return "repeat_one";
+  return "repeat";
+});
+
+/** 播放模式中文名 */
+const playModeLabel = computed(() => {
+  if (playMode.value === "shuffle") return "随机播放";
+  if (playMode.value === "single-loop") return "单曲循环";
+  return "列表循环";
+});
+
+/** 从 Footer 展开回小窗 */
+function expanded() {
+  collapsed.value = false;
+}
+
+/** 作品封面变化时加载封面 URL */
+watch(
+  () => props.work?.cover_path,
+  async (path) => {
+    if (path) {
+      try {
+        coverUrl.value = await window.electronAPI.getCoverUrl(path);
+      } catch {
+        coverUrl.value = null;
+      }
+    } else {
+      coverUrl.value = null;
+    }
   },
-  emits: ["close", "next", "prev"],
-  setup(props, { emit }) {
-    const store = useAppStore();
-    const collapsed = ref(false);
-    const showQueue = ref(false);
-    const coverUrl = ref(null);
-    const audioContext = ref(null);
-    const audioElement = ref(null);
-    const gainNode = ref(null);
-    const isMuted = ref(false);
-    const prevVolume = ref(0.8);
-    const progressBar = ref(null);
-    const footerProgressBar = ref(null);
+  { immediate: true }
+);
 
-    // Derive state from store
-    const currentTrack = computed(() => store.currentTrack);
-    const currentWork = computed(() => store.currentWork);
-    const isPlaying = computed(() => store.isPlaying);
-    const currentTime = computed(() => store.currentTime);
-    const duration = computed(() => store.duration);
-    const volume = computed(() => store.volume);
-    const playMode = computed(() => store.playMode);
-    const playQueue = computed(() => store.playQueue);
-    const queueIndex = computed(() => store.queueIndex);
+/**
+ * 初始化音频引擎（懒创建，仅一次）
+ * 使用 Web Audio API 的 GainNode 控制音量，参考 MDN:
+ * https://developer.mozilla.org/zh-CN/docs/Web/API/Web_Audio_API
+ */
+function initAudio() {
+  if (!audioElement.value) {
+    audioElement.value = new Audio();
+    audioContext.value = new (window.AudioContext || window.webkitAudioContext)();
+    const source = audioContext.value.createMediaElementSource(audioElement.value);
+    gainNode.value = audioContext.value.createGain();
+    source.connect(gainNode.value);
+    gainNode.value.connect(audioContext.value.destination);
+    gainNode.value.gain.value = store.volume;
 
-    const footerStyle = computed(() => ({
-      left: store.sidebarVisible ? "240px" : "0",
-    }));
-
-    const progressPercent = computed(() => {
-      if (duration.value === 0) return 0;
-      return (currentTime.value / duration.value) * 100;
+    audioElement.value.addEventListener("timeupdate", () => {
+      store.setCurrentTime(audioElement.value.currentTime);
     });
-
-    const playModeIcon = computed(() => {
-      if (playMode.value === "shuffle") return "shuffle";
-      if (playMode.value === "single-loop") return "repeat_one";
-      return "repeat";
+    audioElement.value.addEventListener("loadedmetadata", () => {
+      store.setDuration(audioElement.value.duration || 0);
     });
-
-    const playModeLabel = computed(() => {
-      if (playMode.value === "shuffle") return "随机播放";
-      if (playMode.value === "single-loop") return "单曲循环";
-      return "列表循环";
+    audioElement.value.addEventListener("ended", () => {
+      handleTrackEnd();
     });
+    audioElement.value.addEventListener("play", () => store.setIsPlaying(true));
+    audioElement.value.addEventListener("pause", () => store.setIsPlaying(false));
+  }
+}
 
-    function expanded() {
-      collapsed.value = false;
-    }
+/** 单曲结束：按播放模式切歌（单曲循环 / 随机 / 列表循环） */
+function handleTrackEnd() {
+  const q = playQueue.value;
+  if (!q.length) return;
+  if (playMode.value === "single-loop") {
+    audioElement.value.currentTime = 0;
+    audioElement.value.play();
+    return;
+  }
+  let nextIdx;
+  if (playMode.value === "shuffle") {
+    nextIdx = Math.floor(Math.random() * q.length);
+  } else {
+    nextIdx = queueIndex.value + 1;
+    if (nextIdx >= q.length) nextIdx = 0; // 列表循环回绕
+  }
+  const track = q[nextIdx];
+  if (track) {
+    store.playTrack({ track, work: currentWork.value, queue: q });
+  }
+}
 
-    watch(
-      () => props.work?.cover_path,
-      async (path) => {
-        if (path) {
-          try {
-            coverUrl.value = await window.electronAPI.getCoverUrl(path);
-          } catch {
-            coverUrl.value = null;
-          }
-        } else {
-          coverUrl.value = null;
-        }
-      },
-      { immediate: true }
-    );
-
-    // Audio engine
-    function initAudio() {
-      if (!audioElement.value) {
-        audioElement.value = new Audio();
-        audioContext.value = new (window.AudioContext || window.webkitAudioContext)();
-        const source = audioContext.value.createMediaElementSource(audioElement.value);
-        gainNode.value = audioContext.value.createGain();
-        source.connect(gainNode.value);
-        gainNode.value.connect(audioContext.value.destination);
-        gainNode.value.gain.value = store.volume;
-
-        audioElement.value.addEventListener("timeupdate", () => {
-          store.setCurrentTime(audioElement.value.currentTime);
-        });
-        audioElement.value.addEventListener("loadedmetadata", () => {
-          store.setDuration(audioElement.value.duration || 0);
-        });
-        audioElement.value.addEventListener("ended", () => {
-          handleTrackEnd();
-        });
-        audioElement.value.addEventListener("play", () => store.setIsPlaying(true));
-        audioElement.value.addEventListener("pause", () => store.setIsPlaying(false));
-      }
-    }
-
-    function handleTrackEnd() {
-      const q = playQueue.value;
-      if (!q.length) return;
-      if (playMode.value === "single-loop") {
-        audioElement.value.currentTime = 0;
-        audioElement.value.play();
-        return;
-      }
-      let nextIdx;
-      if (playMode.value === "shuffle") {
-        nextIdx = Math.floor(Math.random() * q.length);
-      } else {
-        nextIdx = queueIndex.value + 1;
-        if (nextIdx >= q.length) nextIdx = 0; // list-loop wraps
-      }
-      const track = q[nextIdx];
-      if (track) {
-        store.playTrack({ track, work: currentWork.value, queue: q });
-      }
-    }
-
-    watch(
-      () => props.track,
-      async (track) => {
-        if (!track) return;
-        initAudio();
-        try {
-          const url = await window.electronAPI.getFileUrl(track.file_path);
-          audioElement.value.src = url;
-          audioElement.value.load();
-          if (store.isPlaying) {
-            audioElement.value.play().catch(() => {});
-          }
-        } catch (e) {
-          console.error("Failed to load audio:", e);
-        }
-      },
-      { immediate: false }
-    );
-
-    watch(
-      () => store.volume,
-      (val) => {
-        if (gainNode.value) {
-          gainNode.value.gain.value = val;
-        }
-        if (audioElement.value) {
-          audioElement.value.volume = val;
-        }
-      }
-    );
-
-    function togglePlay() {
-      if (!audioElement.value) return;
-      initAudio();
-      if (audioElement.value.paused) {
+/** 音轨变化时加载并播放新音轨 */
+watch(
+  () => props.track,
+  async (track) => {
+    if (!track) return;
+    initAudio();
+    try {
+      const url = await window.electronAPI.getFileUrl(track.file_path);
+      audioElement.value.src = url;
+      audioElement.value.load();
+      if (store.isPlaying) {
         audioElement.value.play().catch(() => {});
-        if (audioContext.value?.state === "suspended") {
-          audioContext.value.resume();
-        }
-      } else {
-        audioElement.value.pause();
       }
+    } catch (e) {
+      console.error("Failed to load audio:", e);
     }
-
-    function seekTo(e, barEl) {
-      if (!audioElement.value || !barEl) return;
-      const rect = barEl.getBoundingClientRect();
-      const percent = (e.clientX - rect.left) / rect.width;
-      const time = percent * duration.value;
-      audioElement.value.currentTime = time;
-      store.setCurrentTime(time);
-    }
-
-    function rewind() {
-      if (audioElement.value) {
-        audioElement.value.currentTime = Math.max(0, audioElement.value.currentTime - 5);
-      }
-    }
-
-    function forward() {
-      if (audioElement.value) {
-        audioElement.value.currentTime = Math.min(duration.value, audioElement.value.currentTime + 30);
-      }
-    }
-
-    function prevTrack() {
-      emit("prev");
-    }
-
-    function nextTrack() {
-      emit("next");
-    }
-
-    function jumpToTrack(index) {
-      const track = playQueue.value[index];
-      if (track) {
-        store.playTrack({ track, work: currentWork.value, queue: playQueue.value });
-      }
-    }
-
-    function onVolumeChange(e) {
-      const val = parseFloat(e.target.value);
-      store.setVolume(val);
-      if (val > 0) isMuted.value = false;
-    }
-
-    function toggleMute() {
-      if (isMuted.value) {
-        store.setVolume(prevVolume.value);
-        isMuted.value = false;
-      } else {
-        prevVolume.value = store.volume;
-        store.setVolume(0);
-        isMuted.value = true;
-      }
-    }
-
-    function cyclePlayMode() {
-      const modes = ["list-loop", "single-loop", "shuffle"];
-      const idx = modes.indexOf(playMode.value);
-      store.setPlayMode(modes[(idx + 1) % modes.length]);
-    }
-
-    function formatTime(seconds) {
-      if (!seconds || isNaN(seconds)) return "0:00";
-      const h = Math.floor(seconds / 3600);
-      const m = Math.floor((seconds % 3600) / 60);
-      const s = Math.floor(seconds % 60);
-      if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-      return `${m}:${String(s).padStart(2, "0")}`;
-    }
-
-    // Keyboard shortcuts
-    function handleKeydown(e) {
-      if (!props.visible) return;
-      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-
-      switch (e.code) {
-        case "Space":
-          e.preventDefault();
-          togglePlay();
-          break;
-        case "ArrowLeft":
-          e.preventDefault();
-          rewind();
-          break;
-        case "ArrowRight":
-          e.preventDefault();
-          forward();
-          break;
-        case "ArrowUp":
-          e.preventDefault();
-          store.setVolume(Math.min(1, store.volume + 0.1));
-          break;
-        case "ArrowDown":
-          e.preventDefault();
-          store.setVolume(Math.max(0, store.volume - 0.1));
-          break;
-      }
-    }
-
-    onMounted(() => {
-      window.addEventListener("keydown", handleKeydown);
-    });
-
-    onUnmounted(() => {
-      window.removeEventListener("keydown", handleKeydown);
-      if (audioElement.value) {
-        audioElement.value.pause();
-        audioElement.value = null;
-      }
-    });
-
-    return {
-      collapsed, expanded,
-      showQueue,
-      coverUrl,
-      isMuted,
-      progressBar,
-      footerProgressBar,
-      footerStyle,
-      currentTrack,
-      currentWork,
-      isPlaying,
-      currentTime,
-      duration,
-      volume,
-      playMode,
-      playQueue,
-      queueIndex,
-      progressPercent,
-      playModeIcon,
-      playModeLabel,
-      togglePlay,
-      seekTo,
-      rewind,
-      forward,
-      prevTrack,
-      nextTrack,
-      jumpToTrack,
-      onVolumeChange,
-      toggleMute,
-      cyclePlayMode,
-      formatTime,
-    };
   },
-};
+  { immediate: false }
+);
+
+/** 音量变化时同步到音频节点与元素 */
+watch(
+  () => store.volume,
+  (val) => {
+    if (gainNode.value) {
+      gainNode.value.gain.value = val;
+    }
+    if (audioElement.value) {
+      audioElement.value.volume = val;
+    }
+  }
+);
+
+/** 播放 / 暂停切换 */
+function togglePlay() {
+  if (!audioElement.value) return;
+  initAudio();
+  if (audioElement.value.paused) {
+    audioElement.value.play().catch(() => {});
+    if (audioContext.value?.state === "suspended") {
+      audioContext.value.resume();
+    }
+  } else {
+    audioElement.value.pause();
+  }
+}
+
+/** 点击进度条跳转 */
+function seekTo(e, barEl) {
+  if (!audioElement.value || !barEl) return;
+  const rect = barEl.getBoundingClientRect();
+  const percent = (e.clientX - rect.left) / rect.width;
+  const time = percent * duration.value;
+  audioElement.value.currentTime = time;
+  store.setCurrentTime(time);
+}
+
+/** 后退 5 秒 */
+function rewind() {
+  if (audioElement.value) {
+    audioElement.value.currentTime = Math.max(0, audioElement.value.currentTime - 5);
+  }
+}
+
+/** 前进 30 秒 */
+function forward() {
+  if (audioElement.value) {
+    audioElement.value.currentTime = Math.min(duration.value, audioElement.value.currentTime + 30);
+  }
+}
+
+/** 上一首（交给父组件处理队列切换） */
+function prevTrack() {
+  emit("prev");
+}
+
+/** 下一首（交给父组件处理队列切换） */
+function nextTrack() {
+  emit("next");
+}
+
+/** 点击队列中的某一首 */
+function jumpToTrack(index) {
+  const track = playQueue.value[index];
+  if (track) {
+    store.playTrack({ track, work: currentWork.value, queue: playQueue.value });
+  }
+}
+
+/** 音量滑块输入 */
+function onVolumeChange(e) {
+  const val = parseFloat(e.target.value);
+  store.setVolume(val);
+  if (val > 0) isMuted.value = false;
+}
+
+/** 静音 / 取消静音 */
+function toggleMute() {
+  if (isMuted.value) {
+    store.setVolume(prevVolume.value);
+    isMuted.value = false;
+  } else {
+    prevVolume.value = store.volume;
+    store.setVolume(0);
+    isMuted.value = true;
+  }
+}
+
+/** 循环切换播放模式 */
+function cyclePlayMode() {
+  const modes = ["list-loop", "single-loop", "shuffle"];
+  const idx = modes.indexOf(playMode.value);
+  store.setPlayMode(modes[(idx + 1) % modes.length]);
+}
+
+/** 秒数 → mm:ss 或 hh:mm:ss */
+function formatTime(seconds) {
+  if (!seconds || isNaN(seconds)) return "0:00";
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/** 全局键盘快捷键：Space/方向键控制播放器 */
+function handleKeydown(e) {
+  if (!props.visible) return;
+  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+
+  switch (e.code) {
+    case "Space":
+      e.preventDefault();
+      togglePlay();
+      break;
+    case "ArrowLeft":
+      e.preventDefault();
+      rewind();
+      break;
+    case "ArrowRight":
+      e.preventDefault();
+      forward();
+      break;
+    case "ArrowUp":
+      e.preventDefault();
+      store.setVolume(Math.min(1, store.volume + 0.1));
+      break;
+    case "ArrowDown":
+      e.preventDefault();
+      store.setVolume(Math.max(0, store.volume - 0.1));
+      break;
+  }
+}
+
+onMounted(() => {
+  window.addEventListener("keydown", handleKeydown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("keydown", handleKeydown);
+  if (audioElement.value) {
+    audioElement.value.pause();
+    audioElement.value = null;
+  }
+});
 </script>

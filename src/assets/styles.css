@@ -1,42 +1,59 @@
 /* ==================== CSS Variables & Theme ==================== */
+/* 主题变量分为两组：
+   - :root        亮色主题默认值
+   - .dark-mode   暗色主题（挂载在 #app-root 上，通过变量覆盖实现切换）
+   所有组件颜色均通过 var(--xxx) 引用这些变量，切换主题无需改动业务样式。 */
+
 :root {
-  --bg-primary: #f5f5f5;
-  --bg-secondary: #ffffff;
-  --bg-tertiary: #e8e8e8;
-  --bg-nav: #ffffff;
-  --bg-nav-hover: #f0f0f0;
-  --bg-card: #ffffff;
-  --bg-card-hover: #fafafa;
-  --bg-player: #ffffff;
-  --bg-overlay: rgba(0, 0, 0, 0.5);
-  --text-primary: #1a1a2e;
-  --text-secondary: #555;
-  --text-muted: #888;
-  --text-nav: #1a1a2e;
-  --text-on-dark: #1a1a2e;
-  --accent: #1976D2;
-  --accent-hover: #1565C0;
-  --accent-light: rgba(25, 118, 210, 0.12);
-  --danger: #e74c3c;
-  --fav-color: #ff4d6d;
+  /* 背景层级 */
+  --bg-primary: #f5f5f5; /* 页面主背景 */
+  --bg-secondary: #ffffff; /* 面板/卡片背景 */
+  --bg-tertiary: #e8e8e8; /* 次级面板/占位背景 */
+  --bg-nav: #ffffff; /* 顶部导航背景（亮色下为白色） */
+  --bg-nav-hover: #f0f0f0; /* 导航 hover 背景 */
+  --bg-card: #ffffff; /* 作品卡片背景 */
+  --bg-card-hover: #fafafa; /* 卡片 hover 背景 */
+  --bg-player: #ffffff; /* 播放器背景（亮色下为白色） */
+  --bg-overlay: rgba(0, 0, 0, 0.5); /* 模态框遮罩 */
+
+  /* 文字颜色 */
+  --text-primary: #1a1a2e; /* 主文字 */
+  --text-secondary: #555; /* 次级文字 */
+  --text-muted: #888; /* 弱化/占位文字 */
+  --text-nav: #1a1a2e; /* 导航/播放器内文字 */
+  --text-on-dark: #1a1a2e; /* 深色面板上的文字 */
+
+  /* 点缀色（主题色） */
+  --accent: #1976d2; /* 主点缀色（亮色 = 蓝） */
+  --accent-hover: #1565c0; /* 点缀色 hover */
+  --accent-light: rgba(25, 118, 210, 0.12); /* 点缀色浅背景（如选中态） */
+  --danger: #e74c3c; /* 危险/删除 */
+  --fav-color: #ff4d6d; /* 收藏按钮固定红色 */
+
+  /* 边框 */
   --border-color: #e0e0e0;
-  --panel-input-bg: rgba(0,0,0,0.06);
+
+  /* 导航/播放器面板内部控件（随主题切换明暗） */
+  --panel-input-bg: rgba(0, 0, 0, 0.06);
   --panel-input-placeholder: #9a9a9a;
   --panel-text-muted: #777;
   --panel-control: #333;
-  --panel-control-bg: rgba(0,0,0,0.06);
-  --panel-track: rgba(0,0,0,0.15);
-  --panel-border: rgba(0,0,0,0.12);
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
-  --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
-  --shadow-lg: 0 8px 24px rgba(0,0,0,0.15);
+  --panel-control-bg: rgba(0, 0, 0, 0.06);
+  --panel-track: rgba(0, 0, 0, 0.15);
+  --panel-border: rgba(0, 0, 0, 0.12);
+
+  /* 阴影 / 圆角 / 过渡 */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.15);
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
   --transition: all 0.2s ease;
-  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
+/* 暗色主题：只覆盖需要变化的变量，其余继承 :root */
 .dark-mode {
   --bg-primary: #0f0f23;
   --bg-secondary: #1a1a2e;
@@ -47,35 +64,44 @@
   --bg-card-hover: #16213e;
   --bg-player: #0a0a1a;
   --bg-overlay: rgba(0, 0, 0, 0.7);
+
   --text-primary: #f2f2f2;
   --text-secondary: #c9c9c9;
   --text-muted: #9a9a9a;
   --text-nav: #d0d0d0;
   --text-on-dark: #ffffff;
+
+  /* 暗色点缀色 = 红 */
   --accent: #e94560;
   --accent-hover: #d63851;
   --accent-light: rgba(233, 69, 96, 0.1);
+
   --border-color: #2a2a4e;
-  --panel-input-bg: rgba(255,255,255,0.1);
-  --panel-input-placeholder: rgba(255,255,255,0.4);
-  --panel-text-muted: rgba(255,255,255,0.5);
-  --panel-control: rgba(255,255,255,0.7);
-  --panel-control-bg: rgba(255,255,255,0.1);
-  --panel-track: rgba(255,255,255,0.2);
-  --panel-border: rgba(255,255,255,0.15);
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.2);
-  --shadow-md: 0 4px 12px rgba(0,0,0,0.3);
-  --shadow-lg: 0 8px 24px rgba(0,0,0,0.4);
+
+  --panel-input-bg: rgba(255, 255, 255, 0.1);
+  --panel-input-placeholder: rgba(255, 255, 255, 0.4);
+  --panel-text-muted: rgba(255, 255, 255, 0.5);
+  --panel-control: rgba(255, 255, 255, 0.7);
+  --panel-control-bg: rgba(255, 255, 255, 0.1);
+  --panel-track: rgba(255, 255, 255, 0.2);
+  --panel-border: rgba(255, 255, 255, 0.15);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
 /* ==================== Reset & Base ==================== */
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   height: 100%;
   overflow: hidden;
 }
@@ -97,7 +123,8 @@ body:has(#app-root.dark-mode) {
   background: var(--bg-primary);
 }
 
-#app, #app-root {
+#app,
+#app-root {
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -152,7 +179,7 @@ a:hover {
   align-items: center;
   gap: 16px;
   z-index: 100;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   user-select: none;
   -webkit-app-region: drag;
 }
@@ -239,7 +266,10 @@ a:hover {
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
-  transition: transform 0.35s ease, width 0.35s ease, opacity 0.35s ease;
+  transition:
+    transform 0.35s ease,
+    width 0.35s ease,
+    opacity 0.35s ease;
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -256,7 +286,9 @@ a:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
 }
 .sidebar.hidden .sidebar-inner {
   opacity: 0;
@@ -729,7 +761,9 @@ a:hover {
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   box-shadow: var(--shadow-lg);
   color: var(--text-nav);
-  transition: transform 0.3s ease, opacity 0.3s ease;
+  transition:
+    transform 0.3s ease,
+    opacity 0.3s ease;
   overflow: hidden;
 }
 .audio-player-overlay.hidden {
@@ -741,60 +775,6 @@ a:hover {
 }
 .audio-player-overlay.minimized .player-body {
   display: none;
-}
-
-.player-header {
-  display: flex;
-  align-items: center;
-  padding: 8px 12px;
-  gap: 10px;
-  cursor: pointer;
-  user-select: none;
-}
-.player-header .mini-cover {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-sm);
-  object-fit: cover;
-  background: var(--bg-tertiary);
-  flex-shrink: 0;
-}
-.player-header .mini-info {
-  flex: 1;
-  min-width: 0;
-}
-.player-header .mini-info .mini-title {
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.player-header .mini-info .mini-work {
-  font-size: 11px;
-  color: var(--panel-text-muted);
-}
-.player-header .mini-controls {
-  display: flex;
-  gap: 4px;
-}
-.player-header .mini-btn {
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  color: var(--panel-control);
-  cursor: pointer;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-  transition: var(--transition);
-}
-.player-header .mini-btn:hover {
-  background: var(--panel-control-bg);
-  color: var(--text-nav);
 }
 
 .player-body {
@@ -852,7 +832,7 @@ a:hover {
   position: relative;
 }
 .progress-bar .progress-fill::after {
-  content: '';
+  content: "";
   position: absolute;
   right: -6px;
   top: -4px;
@@ -990,7 +970,7 @@ a:hover {
   z-index: 999;
   background: var(--bg-player);
   color: var(--text-nav);
-  box-shadow: 0 -2px 12px rgba(0,0,0,0.25);
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.25);
   user-select: none;
 }
 .footer-progress {
@@ -1122,7 +1102,9 @@ a:hover {
 /* ==================== Player swap transition ==================== */
 .player-swap-enter-active,
 .player-swap-leave-active {
-  transition: transform 0.3s ease, opacity 0.3s ease;
+  transition:
+    transform 0.3s ease,
+    opacity 0.3s ease;
 }
 .player-swap-enter-from,
 .player-swap-leave-to {
@@ -1222,7 +1204,9 @@ a:hover {
   margin: 0 auto 16px;
 }
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 .scan-card p {
   font-size: 16px;
@@ -1474,7 +1458,7 @@ a:hover {
   background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   min-width: 160px;
   overflow: hidden;
 }

@@ -1,6 +1,6 @@
 {
   "name": "asmr-local",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "ASMR Local Audio Manager - Desktop app (Electron + Vue 3 + Vite + SQLite)",
   "main": "main.js",
   "scripts": {
@@ -14,7 +14,10 @@
     "postinstall": "electron-builder install-app-deps",
     "preview": "vite preview",
     "test:smoke": "electron smoke-test.cjs",
-    "test:ui": "electron . --ui-test"
+    "test:ui": "electron . --ui-test",
+    "lint": "eslint src --fix",
+    "lint:check": "eslint src",
+    "format": "prettier --write \"src/**/*.{js,vue,css}\" \"main.js\" \"preload.js\""
   },
   "keywords": [
     "asmr",
@@ -35,11 +38,17 @@
     "vue-router": "^4.4.3"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@vitejs/plugin-vue": "^5.1.2",
     "concurrently": "^9.0.0",
     "cross-env": "^7.0.3",
     "electron": "^31.4.0",
     "electron-builder": "^24.13.3",
+    "eslint": "^10.9.1",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-vue": "^10.10.0",
+    "globals": "^17.11.0",
+    "prettier": "^3.9.6",
     "vite": "^5.4.2",
     "wait-on": "^8.0.0"
   },
