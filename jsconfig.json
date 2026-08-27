@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    // 模块与目标（与 Vite / Electron 渲染进程一致）
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+
+    // JS 智能提示：checkJs=false 表示不做 TS 类型检查（纯 JS 项目），
+    // 仅保留编辑器悬停提示与 JSDoc 推断，避免类型错误红波浪线
+    "checkJs": false,
+    "allowJs": true,
+    "maxNodeModuleJsDepth": 2,
+
+    // 路径别名：与 vite.config.js 的 resolve.alias 保持一致
+    // 新版 TS 不再需要 baseUrl，paths 目标使用相对路径 ./src/*
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+
+    // 常用兼容选项
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true
+  },
+  "include": ["src/**/*", "main.js", "preload.js"],
+  "exclude": ["node_modules", "dist", "outputs"]
+}
